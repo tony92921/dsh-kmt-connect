@@ -14,8 +14,8 @@
  *
  * The overlap is the contract: `provider`, `displayName`, `piProvider`,
  * `modelErrors`, `configuredMaxTokens`, `streamIdleTimeoutMs`, `retryPolicy`,
- * `reasoning`, and the four image/stream budgets. Anything else the adapter
- * never touches.
+ * `reasoning`, and the image/stream budgets. Anything else the adapter never
+ * touches.
  *
  * ## Why the Maps are empty
  *
@@ -75,6 +75,10 @@ const REQUEST_IMAGE_BUDGETS = {
    * `requestImageMaxBytes` is renamed to this by `resolveProfiles`).
    */
   maxImageBytes: 1024 * 1024,
+  /** How many retained image occurrences one request may carry (0.4 default). */
+  maxRequestImages: 50,
+  /** Oldest images offloaded per count overflow (0.4 default). */
+  imageOffloadCountQuantum: 10,
 } as const
 
 /** Default idle timeout, matching the adapter's own fallback. */
@@ -96,10 +100,10 @@ export function toProfile(
     displayName: route.displayName,
     streamIdleTimeoutMs: STREAM_IDLE_TIMEOUT_MS,
     ...REQUEST_IMAGE_BUDGETS,
-    // `undefined` is intentional for both: the adapter reads
-    // `profile.retryPolicy` and falls back to its own defaults, and
-    // `profile.reasoning` is the route-wide effort default, which this plugin
-    // does not impose — each model carries its own `thinkingLevelMap`.
+    // Both are omitted intentionally: `profile.retryPolicy` is undefined so
+    // the LLM registry falls back to its normal retry policy, and
+    // `profile.reasoning` is the route-wide effort default this plugin does
+    // not impose — each model carries its own `thinkingLevelMap`.
     configuredMaxTokens: new Map<string, number>(),
     modelErrors: new Map<string, string>(),
     piProvider: provider,

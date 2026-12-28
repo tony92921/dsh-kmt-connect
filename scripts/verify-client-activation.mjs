@@ -198,7 +198,7 @@ const ctx = {
   remote: {
     $mount: async (contribution) => { validateContribution(contribution); calls.mounted = contribution; return async () => {} },
   },
-  get: (key) => (key === 'remote.dshKmtConnect' ? face : undefined),
+  get: (key) => (key === 'remote:dshKmtConnect' ? face : undefined),
 }
 
 console.log('client activation')

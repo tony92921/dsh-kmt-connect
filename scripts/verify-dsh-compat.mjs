@@ -3,7 +3,7 @@
  *
  * DSH refuses a plugin whose declared requirements reject the running version,
  * and it skips the bundle silently enough that the plugin simply disappears. This
- * asserts the three things that broke on the 0.2.x → 0.3.0-rc.1 upgrade, so the
+ * asserts the three things that broke on the 0.3.x → 0.4.0-rc.1 upgrade, so the
  * next upgrade fails here instead of in the running application:
  *
  *  1. `engines.dsh` accepts the running installation and does not claim the next
@@ -50,16 +50,20 @@ if (semver === undefined) {
   // The running installation this plugin targets. Kept as a constant because the
   // point is to pin the contract, not to track the user's install: bump it when
   // the plugin is ported to a new DSH line.
-  const TARGET = '0.3.0-rc.1'
+  const TARGET = '0.4.0-rc.1'
   console.log(`  (target runtime ${TARGET})`)
   check(semver.satisfies(TARGET, dshRange), `engines.dsh accepts ${TARGET}`)
   check(
-    !semver.satisfies('0.4.0', dshRange),
-    'engines.dsh does not claim the next major (0.4.0)',
+    semver.satisfies('0.4.0', dshRange),
+    'engines.dsh accepts the 0.4 stable release',
   )
   check(
-    !semver.satisfies('0.2.0-rc.2', dshRange),
-    'engines.dsh no longer claims the pre-upgrade line',
+    !semver.satisfies('0.5.0', dshRange),
+    'engines.dsh does not claim the next line (0.5.0)',
+  )
+  check(
+    !semver.satisfies('0.3.0-rc.1', dshRange),
+    'engines.dsh no longer claims the pre-upgrade line (0.3.0-rc.1)',
   )
 }
 

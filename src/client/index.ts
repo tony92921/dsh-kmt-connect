@@ -15,7 +15,7 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 // Type-only: `ctx.locale` (the augmentation lives on the locale client half).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-// Type-only: `ctx.remote` (the Client Gateway installs `remote.<namespace>` services).
+// Type-only: `ctx.remote` (the Client Gateway installs `remote:<namespace>` services).
 import type {} from '@deepseek-ai/dsh-api-gateway/client'
 // Type-only: `ctx.slots` and the slot component prop types.
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
@@ -43,9 +43,10 @@ export const inject = ['slots', 'locale', 'remote']
  */
 export async function apply(ctx: ClientContext): Promise<void> {
   // Register the Remote descriptor *and* bind it to the mount registry; the
-  // namespace becomes addressable as `remote.dshKmtConnect` on this fiber.
+  // namespace becomes addressable as `remote:dshKmtConnect` on this fiber
+  // (Cordis 0.4 associated keys use `:`; property access stays dotted).
   await ctx.remote.$mount(BALANCE_REMOTE)
-  const remote = ctx.get(`remote.${BALANCE_NAMESPACE}`) as BalanceRemote | undefined
+  const remote = ctx.get(`remote:${BALANCE_NAMESPACE}`) as BalanceRemote | undefined
   initModelPriceCache(remote)
   initAuxiliaryUsageCache(remote)
   const openSettings = (): boolean => openSettingsSection({
