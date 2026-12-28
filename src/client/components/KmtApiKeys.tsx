@@ -22,6 +22,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { ApiKeyView, BalanceRemote, ModelCapabilityView, ModelPriceView } from '../../shared/balance-rpc'
 import type { DshKmtConnectLocaleKey } from '../locales'
 import { publishModelPrices } from '../model-price-cache'
+import { onSessionRestored } from '../useBalanceCard'
 
 /** The typed translator this plugin's namespace provides. */
 type Translate = (key: DshKmtConnectLocaleKey, vars?: Record<string, unknown>) => string
@@ -123,6 +124,11 @@ export function KmtApiKeys({ remote, t }: {
   }, [applyResult, remote, t])
 
   useEffect(() => { void reload() }, [reload])
+
+  // After a browser re-login the previous key list belongs to the old session
+  // (or was never loaded at all). Reload immediately instead of waiting for the
+  // user to press 重新读取.
+  useEffect(() => onSessionRestored(() => { void reload() }), [reload])
 
   const enabled = useMemo(() => state.keys.filter((key) => key.enabled), [state.keys])
 

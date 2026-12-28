@@ -13,7 +13,10 @@ const react={
 }
 const compile=(file,require)=>{const out={};const js=ts.transpileModule(fs.readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',js)(require,out);return out}
 const reducer=compile('../src/shared/entry-view.ts',()=>{throw Error('Unexpected runtime import')})
-const {useBalanceCard}=compile('../src/client/useBalanceCard.ts',id=>id==='react'?react:id==='./useDailyUsage'?{invalidateDailyUsage(){}}:reducer)
+let invalidations = 0
+const {useBalanceCard,onSessionRestored}=compile('../src/client/useBalanceCard.ts',id=>id==='react'?react:id==='./useDailyUsage'?{invalidateDailyUsage(){invalidations++}}:reducer)
+let restorations = 0
+const stopListening = onSessionRestored(()=>{restorations++})
 let intervalId=0;const timers=new Map()
 globalThis.window={setInterval(fn,ms){timers.set(++intervalId,{fn,ms});return intervalId},clearInterval(id){timers.delete(id)}}
 const instances=[]
@@ -29,6 +32,7 @@ await settle()
 assert.equal(settings.value.view.sessionValid,true)
 assert.equal(dock.value.snapshot.balanceCny,123)
 assert.equal([...timers.values()].filter(x=>x.ms===60000).length,2)
+assert.equal(restorations,0,'a normal startup does not fire a re-login notification')
 console.log('ok: healthy reads hydrate settings and composer')
 let release
 deferred=new Promise(resolve=>{release=resolve})
@@ -45,18 +49,30 @@ result={ok:true,value:{ok:false,error:'login expired',sessionValid:false,recover
 await settings.value.refresh();await settle()
 assert.equal(dock.value.view.note,'state.recovering')
 assert.ok([...timers.values()].some(x=>x.ms===2500))
+assert.equal(restorations,0,'entering recovery does not fire the re-login notification')
 console.log('ok: browser login recovery propagates waiting state')
 result=success
+const invalidationsBefore = invalidations
 await settings.value.refreshQuietly();await settle()
 assert.equal(dock.value.view.sessionValid,true)
 assert.equal(dock.value.snapshot.balanceCny,123)
 assert.ok(![...timers.values()].some(x=>x.ms===2500))
+assert.equal(restorations,1,'a successful browser re-login notifies listeners exactly once')
+assert.equal(invalidations,invalidationsBefore+1,'a successful browser re-login invalidates the usage cache')
 console.log('ok: recovered login updates both views and stops recovery polling')
+await dock.value.refreshQuietly();await settle()
+assert.equal(restorations,1,'healthy-to-healthy reads do not re-fire the re-login notification')
+console.log('ok: re-login notification fires once, not on every healthy read')
 result={ok:false,error:'transport error'}
 await settings.value.refresh();await settle()
 assert.equal(settings.value.view.note,'state.error')
 assert.equal(settings.value.view.sessionValid,false)
 console.log('ok: transport errors do not claim a valid login')
+result=success
+await settings.value.refresh();await settle()
+assert.equal(restorations,2,'a signed-out / error state turning healthy also fires the re-login notification')
+console.log('ok: manual re-login after an error also triggers the immediate reload')
+stopListening()
 for(const h of instances)for(const slot of h.slots)slot?.cleanup?.()
 assert.equal(timers.size,0)
 console.log('all account synchronization checks passed')

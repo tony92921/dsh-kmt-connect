@@ -73,8 +73,10 @@ check(bothDown.quota === undefined && bothDown.requestCount === undefined, 'netw
 
 // --- account detail copy ----------------------------------------------------
 const locales = load('src/client/locales.ts')
+const entryView = load('src/shared/entry-view.ts')
 const accountDetail = load('src/client/components/KmtAccountDetail.tsx', {
   './KmtUsageChart': { KmtUsageChart: () => null },
+  '../../shared/entry-view': entryView,
 })
 const React = realRequire('react')
 const { renderToStaticMarkup } = realRequire('react-dom/server')

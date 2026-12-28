@@ -13,7 +13,7 @@
 
 import type { ReactNode } from 'react'
 import type { BalanceSnapshot } from '../../shared/balance-rpc'
-import type { EntryView } from '../../shared/entry-view'
+import { ENTRY_NOTE_KEYS, type EntryView } from '../../shared/entry-view'
 import type { DshKmtConnectLocaleKey } from '../locales'
 import type { DailyUsageState } from '../useDailyUsage'
 import { KmtUsageChart } from './KmtUsageChart'
@@ -30,18 +30,27 @@ type Translate = (key: DshKmtConnectLocaleKey, vars?: Record<string, unknown>) =
  * @param props - the snapshot plus the translator.
  * @returns the rows, or a status note when nothing is known yet.
  */
-export function KmtAccountDetail({ view, snapshot, fmt, t, dailyUsage }: {
+export function KmtAccountDetail({ view, snapshot, fmt, t, dailyUsage, showEmptyNote = true }: {
   view: EntryView
   snapshot: BalanceSnapshot | undefined
   fmt: (value: number | undefined) => string
   t: Translate
   dailyUsage?: DailyUsageState
+  /**
+   * Whether to render the empty-state note. A host that already renders its own
+   * status note (the settings page) sets this false so the same message is not
+   * shown twice.
+   */
+  showEmptyNote?: boolean
 }): ReactNode {
   if (snapshot === undefined) {
-    const key: DshKmtConnectLocaleKey = view.phase === 'loading'
-      ? 'state.loading'
-      : (view.note === 'state.recovering' ? 'state.recovering' : 'state.error')
-    return <p className="dshkmt-settings-note" role="status">{t(key)}</p>
+    if (!showEmptyNote) return null
+    const note = view.note !== undefined && (ENTRY_NOTE_KEYS as readonly string[]).includes(view.note)
+      ? t(view.note as DshKmtConnectLocaleKey)
+      : view.phase === 'loading'
+        ? t('state.loading')
+        : view.note ?? t('state.error')
+    return <p className="dshkmt-settings-note" role="status">{note}</p>
   }
   const rows: { key: DshKmtConnectLocaleKey; value: string; strong?: boolean }[] = [
     { key: 'detail.balance', value: fmt(snapshot.balanceCny), strong: true },

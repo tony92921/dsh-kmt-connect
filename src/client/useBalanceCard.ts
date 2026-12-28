@@ -38,6 +38,21 @@ function publishAccount(outcome: BalanceOutcome): void {
   for (const listener of accountListeners) listener(outcome)
 }
 
+/**
+ * Subscribers notified the instant a browser re-login produces a valid session.
+ * The settings page uses it to run one immediate status re-check and key reload,
+ * so the user does not have to press 重新检查状态 / 重新读取 by hand.
+ */
+const sessionRestoredListeners = new Set<() => void>()
+/** Subscribe to a successful re-login; returns a disposer. */
+export function onSessionRestored(listener: () => void): () => void {
+  sessionRestoredListeners.add(listener)
+  return () => { sessionRestoredListeners.delete(listener) }
+}
+function notifySessionRestored(): void {
+  for (const listener of sessionRestoredListeners) listener()
+}
+
 /** What a seat gets to render from one balance loop. */
 export interface BalanceCard {
   /** Folded view: phase, note, session validity and the login-window marker. */
@@ -101,6 +116,8 @@ export function useBalanceCard(remote: BalanceRemote | undefined): BalanceCard {
     if (busyRef.current || remote === undefined) return false
     busyRef.current = true
     const revision = accountRevision
+    const before = viewRef.current
+    let restored = false
     setBusy(true)
     // A short poll must not flash the card back to "loading" every 2.5s.
     if (mode !== 'poll') commitView({ ...viewRef.current, phase: 'loading' })
@@ -119,6 +136,13 @@ export function useBalanceCard(remote: BalanceRemote | undefined): BalanceCard {
       if (revision !== accountRevision) return false
       const ok = applyOutcome(outcome, Date.now())
       publishAccount(outcome)
+      // Any known "not logged in" state that just turned healthy is a
+      // successful re-login — whether it came from browser recovery, a signed-out
+      // card, or a manual login in the console. The first mount read is excluded
+      // so a normal startup does not fire an extra round of reads.
+      const wasUnauthenticated = before.phase !== 'loading' || before.note !== undefined
+      restored = ok && !before.sessionValid && wasUnauthenticated
+      if (restored) invalidateDailyUsage()
       // Healthy reads arm the timer; shared failures disarm every subscriber.
       if (ok) setArmed(true)
       return ok
@@ -128,6 +152,9 @@ export function useBalanceCard(remote: BalanceRemote | undefined): BalanceCard {
     } finally {
       busyRef.current = false
       setBusy(false)
+      // Fire after the busy lock is released so listeners can run an immediate
+      // status re-check and key reload without being dropped by `run`.
+      if (restored) notifySessionRestored()
     }
   }, [applyOutcome, commitView, remote])
 

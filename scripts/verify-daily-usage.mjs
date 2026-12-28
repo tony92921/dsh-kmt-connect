@@ -110,7 +110,10 @@ check(broken.ok === false && broken.days.length === 0, 'a failed page returns an
 // --- chart and account detail rendering --------------------------------------
 const locales = load('src/client/locales.ts')
 const chartMod = load('src/client/components/KmtUsageChart.tsx')
-const detailMod = load('src/client/components/KmtAccountDetail.tsx', { './KmtUsageChart': chartMod })
+const detailMod = load('src/client/components/KmtAccountDetail.tsx', {
+  './KmtUsageChart': chartMod,
+  '../../shared/entry-view': load('src/shared/entry-view.ts'),
+})
 const React = realRequire('react')
 const { renderToStaticMarkup } = realRequire('react-dom/server')
 const t = (key, vars = {}) => String(locales.zh[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? `{${name}}`))

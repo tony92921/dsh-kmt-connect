@@ -9,11 +9,11 @@
  * @module dsh-kmt-connect/client/components/KmtSettings
  */
 
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { BalanceRemote } from '../../shared/balance-rpc'
 import { ENTRY_NOTE_KEYS } from '../../shared/entry-view'
-import { useBalanceCard } from '../useBalanceCard'
+import { onSessionRestored, useBalanceCard } from '../useBalanceCard'
 import { useDailyUsage } from '../useDailyUsage'
 import { useOpenConsole } from '../useOpenConsole'
 import { KmtAccountDetail } from './KmtAccountDetail'
@@ -49,6 +49,7 @@ function KmtAccountSettings({ t, remote }: PropsLocale<'dshKmtConnect'> & KmtSet
   const { view, snapshot, busy, signingOut, fmt, refresh, refreshQuietly, signOut } = useBalanceCard(remote)
   const dailyUsage = useDailyUsage(remote, true)
   const openConsole = useOpenConsole(remote)
+  const refreshUsage = dailyUsage.refresh
   const waiting = view.awaitingSince !== undefined
   // Five states, in the order a reader needs them: actively waiting for a
   // browser login beats "signed in", which beats "still checking".
@@ -62,10 +63,18 @@ function KmtAccountSettings({ t, remote }: PropsLocale<'dshKmtConnect'> & KmtSet
           ? 'settings.unknown'
           : 'settings.signedOut'
   const note = view.note === undefined
-    ? undefined
+    ? (view.phase === 'loading' ? t('state.loading') : undefined)
     : (ENTRY_NOTE_KEYS as readonly string[]).includes(view.note)
       ? t(view.note as DshKmtConnectLocaleKey)
       : view.note
+
+  // A successful browser re-login must immediately re-check status and reload
+  // the keys/usage the user came back to, instead of waiting for the next 60s
+  // timer or asking them to press 重新检查状态 / 重新读取 by hand.
+  useEffect(() => onSessionRestored(() => {
+    void refreshQuietly()
+    void refreshUsage()
+  }), [refreshQuietly, refreshUsage])
 
   return (
     <section className="dshkmt-settings" aria-label={t('settings.title')}>
@@ -79,8 +88,9 @@ function KmtAccountSettings({ t, remote }: PropsLocale<'dshKmtConnect'> & KmtSet
 
       {note === undefined ? null : <p className="dshkmt-settings-note" role="status">{note}</p>}
 
-      {/* The same block the dock popover renders. */}
-      <KmtAccountDetail view={view} snapshot={snapshot} fmt={fmt} t={t} dailyUsage={dailyUsage} />
+      {/* The same block the dock popover renders. The settings page renders its
+          own status note above, so the detail block must not repeat it. */}
+      <KmtAccountDetail view={view} snapshot={snapshot} fmt={fmt} t={t} dailyUsage={dailyUsage} showEmptyNote={false} />
 
       <div className="dshkmt-settings-actions">
         <button type="button" disabled={remote === undefined || busy || signingOut}
