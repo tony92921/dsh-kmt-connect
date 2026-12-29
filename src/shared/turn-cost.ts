@@ -46,6 +46,8 @@ export interface TurnCostAuxiliaryCall {
   readonly usage: TurnCostUsage
   /** Unix epoch ms when the auxiliary call started. */
   readonly at: number
+  /** True for a subagent session (purpose `subagent` or parentSession link). */
+  readonly subagent?: boolean
 }
 
 /** Per-bucket CNY breakdown of one model call. */
@@ -67,6 +69,7 @@ export interface TurnCostLine {
 /** One auxiliary call's priced line. */
 export interface AuxiliaryTurnCostLine extends TurnCostLine {
   readonly purpose: string
+  readonly subagent: boolean
 }
 
 /** Combined main plus auxiliary CNY breakdown for one Turn. */
@@ -77,6 +80,10 @@ export interface TurnCostBreakdown extends TurnCostLine {
   readonly mainPriced: boolean
   /** Sum of auxiliary / subagent calls folded into this Turn. */
   readonly auxiliaryCny: number
+  /** Subtotal of subagent calls (displayed as 子). */
+  readonly subagentCny: number
+  /** Subtotal of non-subagent auxiliary calls, e.g. auto-review / compaction / title (displayed as 辅助). */
+  readonly helperCny: number
   /** Priced auxiliary / subagent calls in the order they were observed. */
   readonly auxiliary: readonly AuxiliaryTurnCostLine[]
   /** Auxiliary calls skipped because no matching price or tier was available. */
@@ -519,6 +526,8 @@ export function estimateTurnCost(
   const main = estimateCall(facts.usage, facts.at, prices)
   const auxiliary: AuxiliaryTurnCostLine[] = []
   let auxiliaryCny = 0
+  let subagentCny = 0
+  let helperCny = 0
   let skippedAuxiliary = 0
   // Every auxiliary / subagent call is priced on its own route, so several
   // different models inside one Turn are summed rather than rejected as
@@ -529,8 +538,11 @@ export function estimateTurnCost(
       skippedAuxiliary++
       continue
     }
-    auxiliary.push({ purpose: call.purpose, ...priced.value })
+    const subagent = call.subagent === true || call.purpose === 'subagent'
+    auxiliary.push({ purpose: call.purpose, subagent, ...priced.value })
     auxiliaryCny += priced.value.totalCny
+    if (subagent) subagentCny += priced.value.totalCny
+    else helperCny += priced.value.totalCny
   }
   if (!main.ok) {
     // A non-Kuaimitu main route is fine when a subagent on this Turn spent
@@ -556,6 +568,8 @@ export function estimateTurnCost(
         mainCny: 0,
         mainPriced: false,
         auxiliaryCny,
+        subagentCny,
+        helperCny,
         auxiliary,
         skippedAuxiliary,
       },
@@ -568,6 +582,8 @@ export function estimateTurnCost(
       mainCny: main.value.totalCny,
       mainPriced: true,
       auxiliaryCny,
+      subagentCny,
+      helperCny,
       totalCny: main.value.totalCny + auxiliaryCny,
       auxiliary,
       skippedAuxiliary,

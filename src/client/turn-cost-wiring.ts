@@ -65,6 +65,7 @@ function auxiliaryCallsForTurn(
     if (target?.turn !== turn) continue
     calls.push({
       purpose: record.purpose,
+      subagent: record.purpose === 'subagent' || record.parentSession !== undefined,
       at: record.startedAt,
       usage: {
         uncachedInputTokens: record.inputTokens,

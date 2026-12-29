@@ -111,7 +111,7 @@ const subOnlyHtml = renderToStaticMarkup(React.createElement(componentMod.KmtTur
   useTurnSpend: () => ({ usage: foreignMain, at, auxiliary: [subFlash] }),
 }))
 check(subOnlyHtml.includes('快米兔 · 本轮消耗 子 ¥') && !subOnlyHtml.includes('主 '), 'the reply shows only the subagent share')
-check(subOnlyHtml.includes('估算：子 agent 调用 deepseek-v4.1-flash'), 'the subagent-only tooltip names the model used')
+check(subOnlyHtml.includes('估算：deepseek-v4.1-flash · 子 ¥'), 'the subagent-only tooltip names the model used')
 const noKmtAtAll = renderToStaticMarkup(React.createElement(componentMod.KmtTurnCost, {
   ...props,
   useTurnSpend: () => ({ usage: foreignMain, at }),
@@ -127,6 +127,32 @@ const mainOnlyHtml = renderToStaticMarkup(React.createElement(componentMod.KmtTu
   useTurnSpend: () => ({ usage: mainUsage, at }),
 }))
 check(mainOnlyHtml.includes('快米兔 · 本轮消耗 ¥') && !mainOnlyHtml.includes('主 '), 'a main-only turn keeps the original wording')
+
+// --- 3b. non-subagent auxiliary calls are shown as 辅助, not 子 ------------
+const autoReview = {
+  purpose: 'auto-review',
+  subagent: false,
+  at,
+  usage: {
+    uncachedInputTokens: 500,
+    outputTokens: 20,
+    routes: [{ provider: 'kuaimitu', model: 'deepseek-v4.1-flash' }],
+  },
+}
+const mixed = cost.estimateTurnCost({ usage: mainUsage, at, auxiliary: [subFlash, autoReview] }, prices)
+check(mixed.ok === true && mixed.value?.subagentCny > 0 && mixed.value?.helperCny > 0, 'subagent and helper shares are summed separately')
+check(Math.abs(mixed.value.totalCny - (mixed.value.mainCny + mixed.value.subagentCny + mixed.value.helperCny)) < 1e-9, 'the total equals main plus subagent plus helper')
+const mixedHtml = renderToStaticMarkup(React.createElement(componentMod.KmtTurnCost, {
+  ...props,
+  useTurnSpend: () => ({ usage: mainUsage, at, auxiliary: [subFlash, autoReview] }),
+}))
+check(mixedHtml.includes('主 ¥') && mixedHtml.includes('，子 ¥') && mixedHtml.includes('，辅助 ¥'), 'the reply labels subagent and non-subagent auxiliary calls differently')
+check(mixedHtml.includes('含子 ¥') && mixedHtml.includes('辅助 ¥'), 'the tooltip discloses both subagent and helper amounts')
+const helperOnlyHtml = renderToStaticMarkup(React.createElement(componentMod.KmtTurnCost, {
+  ...props,
+  useTurnSpend: () => ({ usage: foreignMain, at, auxiliary: [autoReview] }),
+}))
+check(helperOnlyHtml.includes('快米兔 · 本轮消耗 辅助 ¥') && !helperOnlyHtml.includes('子 ¥'), 'a helper-only turn is labelled 辅助')
 
 // --- 4. Host auxiliary store round-trip with parentSession ------------------
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kmt-subagent-cost-'))

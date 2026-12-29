@@ -48,15 +48,28 @@ export function KmtTurnCost({ messageId, useTurnSpend, useModelPrices, t }: KmtT
   }
 
   const { value } = result
-  const hasAux = value.auxiliary.length > 0
+  const hasSub = value.subagentCny > 0
+  const hasHelper = value.helperCny > 0
   const mainText = formatCnyCost(value.mainCny)
-  const auxText = formatCnyCost(value.auxiliaryCny)
-  const label = value.mainPriced && hasAux
-    ? t('cost.turnSpendSplit', { main: mainText, sub: auxText })
-    : !value.mainPriced && hasAux
-      ? t('cost.turnSpendSubOnly', { sub: auxText })
-      : t('cost.turnSpend', { cost: formatCnyCost(value.totalCny) })
-  const auxiliary = hasAux ? t('cost.auxiliary', { cost: auxText }) : ''
+  const subText = formatCnyCost(value.subagentCny)
+  const helperText = formatCnyCost(value.helperCny)
+  // Only real subagent calls (purpose `subagent` / parentSession) are 子;
+  // auto-review, compaction, title generation and similar calls are 辅助.
+  const parts: string[] = []
+  if (value.mainPriced && (hasSub || hasHelper)) parts.push(t('cost.partMain', { cost: mainText }))
+  if (hasSub) parts.push(t('cost.partSub', { cost: subText }))
+  if (hasHelper) parts.push(t('cost.partHelper', { cost: helperText }))
+  const label = parts.length === 0
+    ? t('cost.turnSpend', { cost: formatCnyCost(value.totalCny) })
+    : parts.length === 1 && value.mainPriced
+      ? t('cost.turnSpend', { cost: mainText })
+      : t('cost.turnSpendBreakdown', { parts: parts.join(t('cost.partSeparator')) })
+  const auxParts: string[] = []
+  if (hasSub) auxParts.push(t('cost.partSub', { cost: subText }))
+  if (hasHelper) auxParts.push(t('cost.partHelper', { cost: helperText }))
+  const auxiliary = auxParts.length > 0
+    ? t('cost.auxiliary', { aux: auxParts.join(t('cost.auxSeparator')) })
+    : ''
   const title = value.mainPriced
     ? t('cost.tip', {
       model: value.model,
@@ -69,7 +82,7 @@ export function KmtTurnCost({ messageId, useTurnSpend, useModelPrices, t }: KmtT
     })
     : t('cost.tipSubOnly', {
       models: [...new Set(value.auxiliary.map((call) => call.model))].join(', '),
-      sub: auxText,
+      parts: parts.join(t('cost.partSeparator')),
     })
   return (
     <span
@@ -78,6 +91,8 @@ export function KmtTurnCost({ messageId, useTurnSpend, useModelPrices, t }: KmtT
       data-cost-cny={String(Number(value.totalCny.toFixed(8)))}
       data-main-cny={String(Number(value.mainCny.toFixed(8)))}
       data-aux-cny={String(Number(value.auxiliaryCny.toFixed(8)))}
+      data-sub-cny={String(Number(value.subagentCny.toFixed(8)))}
+      data-helper-cny={String(Number(value.helperCny.toFixed(8)))}
       title={title}
     >
       {label}
