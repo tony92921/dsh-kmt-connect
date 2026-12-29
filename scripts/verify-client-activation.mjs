@@ -366,6 +366,10 @@ check(
   /setTicks\(\s*applied\.value\.ticks/.test(apiKeysCode),
   'a successful save mirrors the Host echo back into the boxes',
 )
+check(
+  apiKeysCode.includes('caps.disableThinking === false') && apiKeysCode.includes("'off(none)'"),
+  'the model card shows off only when the probe confirmed none really disables thinking',
+)
 
 // ---------------------------------------------------------------------------
 console.log('')

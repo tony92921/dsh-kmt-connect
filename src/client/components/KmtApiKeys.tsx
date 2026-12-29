@@ -368,9 +368,16 @@ export function KmtApiKeys({ remote, t }: {
                     </label>
                     {(() => {
                       const caps = capabilities[model]
+                      // `efforts` stores only the non-off levels. When the probe
+                      // confirmed `reasoning_effort: "none"` actually suppresses
+                      // reasoning, show off as a real level; when the model
+                      // accepts the field but keeps thinking, omit off so the
+                      // card does not promise a working "关闭思考".
                       const efforts = caps?.efforts === undefined
                         ? t('keys.models.untested')
-                        : ['off', ...caps.efforts].join(' / ')
+                        : (caps.disableThinking === false
+                          ? caps.efforts
+                          : [caps.disableThinking === true ? 'off(none)' : 'off', ...caps.efforts]).join(' / ')
                       const image = caps?.image === true
                         ? t('keys.models.imageSupported')
                         : caps?.image === false

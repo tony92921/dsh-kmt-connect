@@ -1,6 +1,6 @@
 {
   "name": "dsh-kmt-connect",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "DSH 快米兔余额：输入框下方余额条与插件账户设置",
   "repository": {
     "type": "git",
