@@ -137,6 +137,17 @@ check(
   'a live probe verdict overrides the static table too',
 )
 
+// --- Off effort must actually dispatch reasoning_effort: "none" ------------
+const caps = { 'deepseek-v4.1-flash': { model: 'deepseek-v4.1-flash', efforts: ['low', 'high'], disableThinking: true } }
+check(
+  modelSpecOf('deepseek-v4.1-flash', caps).thinkingLevelMap?.off === 'none',
+  'a model that accepts none maps Off to "none" so pi-ai really disables thinking',
+)
+check(
+  modelSpecOf('deepseek-v4.1-flash', { 'deepseek-v4.1-flash': { model: 'deepseek-v4.1-flash', efforts: ['low', 'high'], disableThinking: false } }).thinkingLevelMap?.off === undefined,
+  'a model that ignores none leaves Off absent instead of promising to disable thinking',
+)
+
 // --- the pi-ai descriptor --------------------------------------------------
 const descriptor = toPiModel(modelSpecOf('qwen3.8-flash'), 'kuaimitu-qianwen')
 check(descriptor.id === 'qwen3.8-flash', 'the descriptor carries the upstream id')

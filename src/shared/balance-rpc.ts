@@ -169,6 +169,8 @@ export interface ModelCapabilityView {
   model: string
   /** DSH effort ids accepted by the station besides `off` (e.g. low/high). */
   efforts?: string[]
+  /** Whether the station accepts `reasoning_effort: "none"` to truly turn thinking off. */
+  disableThinking?: boolean
   /** Whether the image probe got the correct colour answer. */
   image?: boolean
   /** Total prompt + completion tokens spent by the latest probe of this model. */

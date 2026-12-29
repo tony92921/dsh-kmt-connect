@@ -133,15 +133,21 @@ export const EFFORT_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'
  * Turn a probed list of accepted effort ids into pi-ai's explicit map.
  *
  * Every candidate is pinned: accepted levels carry their own wire spelling,
- * the rest are `null` (not offered). `off` stays absent, which pi-ai reads as
- * "supported, send no reasoning_effort". An empty accepted list yields no map
- * at all, so a model that accepts no effort does not advertise reasoning.
+ * the rest are `null` (not offered). When the probe confirmed that
+ * `reasoning_effort: "none"` is accepted, `off` maps to `"none"` so pi-ai
+ * actually sends it — otherwise `off` stays absent and pi-ai sends no field,
+ * which leaves the gateway's thinking-on default in place. An empty accepted
+ * list yields no map at all, so a model that accepts no effort advertises none.
  */
-function thinkingMapOfEfforts(efforts: readonly string[]): Record<string, string | null> | undefined {
+function thinkingMapOfEfforts(
+  efforts: readonly string[],
+  disableThinking?: boolean,
+): Record<string, string | null> | undefined {
   const accepted = new Set(efforts)
   if (!EFFORT_LEVELS.some((level) => accepted.has(level))) return undefined
   const map: Record<string, string | null> = {}
   for (const level of EFFORT_LEVELS) map[level] = accepted.has(level) ? level : null
+  if (disableThinking === true) map.off = 'none'
   return map
 }
 
@@ -270,7 +276,7 @@ export function modelSpecOf(
     input = [...(upstreamImage === true ? VISION : TEXT)]
   }
   const thinkingLevelMap = override?.efforts !== undefined
-    ? thinkingMapOfEfforts(override.efforts)
+    ? thinkingMapOfEfforts(override.efforts, override.disableThinking)
     : known?.thinkingLevelMap
   return {
     id,

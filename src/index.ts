@@ -295,36 +295,21 @@ async function mountRoutes(ctx: Context, balance: BalanceService): Promise<void>
   // When the listing fails — the ordinary outcome after a restart, because the
   // access token lives 15 minutes — two fallbacks keep the models usable:
   //
-  //  1. the saved model ticks, which are `route-ref -> model ids` and therefore
-  //     exactly what registration needs;
-  //  2. the stored key catalog, when one has been captured.
+  //  1. the stored key catalog (`model_limits` from the last successful listing),
+  //     which is the authority on what the key can actually call;
+  //  2. the saved model ticks, used to narrow that catalog to the user's choice.
   //
-  // Both are offline. The point is that a chat request authenticates with the API
-  // key already in the credentials store, not with the dashboard session, so an
-  // expired session should cost the balance readout — nothing more. Before this,
-  // an expired session left the picker empty until the settings page happened to
-  // retry the listing, which is the "I must re-pick a model" symptom.
+  // Raw ticks alone are never registered: a tick can outlive the model on the
+  // station, and mounting it would offer a model the key cannot call (that is
+  // how `qwen3.8-flash` and `deepseek-v4.1-flash-1017` reappeared offline).
   const listed = await balance.listApiKeys()
   trace(`listed ok=${String(listed.ok)} keys=${listed.keys?.length ?? 0} err=${listed.error ?? ''}`)
   if (listed.ok) {
     mount(assignment())
   } else {
-    // Prefer the stored key catalog intersected with the saved ticks: a tick
-    // can name a model the station no longer allows (e.g. `qwen3.8-flash` or a
-    // dated snapshot that left `model_limits`), and mounting raw ticks would
-    // offer a model the key cannot call. `assignment()` applies
-    // `catalogOf()`'s intersection with `model_limits`.
     const offline = balance.offlineKeys()
     trace(`offline-fallback keys=${offline.length}`)
-    const fromCatalog = offline.length > 0 ? assignment() : {}
-    // Ticks alone are the last resort for an account whose last good listing
-    // predates the catalog snapshot.
-    const fromTicks = Object.keys(fromCatalog).length > 0 ? fromCatalog : balance.ticksAsAssignment()
-    const tickCount = Object.keys(fromTicks).length
-    trace(`offline-ticks refs=${tickCount} ${Object.keys(fromTicks).join(',')}`)
-    if (tickCount > 0) {
-      mount(fromTicks)
-    }
+    if (offline.length > 0) mount(assignment())
   }
 
   // A tick from the settings page rebuilds the served catalog in place; nothing

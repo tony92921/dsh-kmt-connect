@@ -51,7 +51,7 @@ export interface ModelProbeOptions {
 }
 
 type ProbeReply =
-  | { kind: 'accepted'; content: string; tokens?: number; finishReason?: string; reasoningTokens?: number }
+  | { kind: 'accepted'; content: string; tokens?: number; finishReason?: string; reasoningTokens?: number; reasoning?: string }
   | { kind: 'rejected'; message: string }
   | { kind: 'error'; message: string }
 
@@ -132,6 +132,15 @@ function reasoningTokensOf(parsed: unknown): number | undefined {
   return typeof count === 'number' && Number.isFinite(count) && count >= 0 ? count : undefined
 }
 
+/** Hidden reasoning text, when the upstream echoes it. */
+function reasoningContentOf(parsed: unknown): string | undefined {
+  if (typeof parsed !== 'object' || parsed === null) return undefined
+  const choices = (parsed as { choices?: unknown }).choices
+  if (!Array.isArray(choices) || choices.length === 0) return undefined
+  const text = (choices[0] as { message?: { reasoning_content?: unknown } })?.message?.reasoning_content
+  return typeof text === 'string' ? text : undefined
+}
+
 /** Send one small non-streaming request and classify its answer. */
 async function postProbe(
   options: ModelProbeOptions,
@@ -172,12 +181,14 @@ async function postProbe(
       const tokens = totalTokensOf(parsed)
       const finishReason = finishReasonOf(parsed)
       const reasoningTokens = reasoningTokensOf(parsed)
+      const reasoning = reasoningContentOf(parsed)
       return {
         kind: 'accepted',
         content: contentOf(parsed),
         ...tokens === undefined ? {} : { tokens },
         ...finishReason === undefined ? {} : { finishReason },
         ...reasoningTokens === undefined ? {} : { reasoningTokens },
+        ...reasoning === undefined ? {} : { reasoning },
       }
     } catch {
       return { kind: 'accepted', content: '' }
@@ -301,11 +312,19 @@ export async function probeModelCapabilities(options: ModelProbeOptions): Promis
       errors.push(`thinking: ${reply.message}`)
     }
   } else {
-    // `none` is not a DSH level we store; it only tells the image probe how to
-    // avoid paying for hidden reasoning on a vision model.
+    // `none` is the wire value that truly disables thinking on OpenAI-style
+    // routes. Omitting `reasoning_effort` at `off` leaves the gateway's default
+    // in place — which for reasoning models means thinking still runs.
     const offReply = await postProbe(options, textBody({ reasoning_effort: 'none' }))
     countTokens(offReply)
-    if (offReply.kind === 'accepted') canDisableThinking = true
+    // Accepting the field is not enough: `hy4-flash` returns 200 with
+    // `reasoning_effort: "none"` but still emits hidden reasoning tokens. Only
+    // a reply with zero reasoning tokens / empty reasoning text really turns
+    // thinking off.
+    if (offReply.kind === 'accepted' && (
+      offReply.reasoningTokens === 0
+      || (offReply.reasoningTokens === undefined && (offReply.reasoning ?? '') === '')
+    )) canDisableThinking = true
     else if (offReply.kind === 'error') errors.push(`none: ${offReply.message}`)
 
     for (const level of EFFORT_CANDIDATES) {
@@ -326,6 +345,7 @@ export async function probeModelCapabilities(options: ModelProbeOptions): Promis
     model: options.model,
     testedAt: new Date().toISOString(),
   }
+  if (options.thinkingFormat !== 'qwen') result.disableThinking = canDisableThinking
   if (definitive > 0) result.efforts = accepted
 
   const image = await probeImage(options, accepted, canDisableThinking)

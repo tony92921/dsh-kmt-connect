@@ -21,6 +21,7 @@ function sanitize(value: unknown): ModelCapabilityView | undefined {
   if (Array.isArray(row.efforts)) {
     result.efforts = row.efforts.filter((id): id is string => typeof id === 'string')
   }
+  if (typeof row.disableThinking === 'boolean') result.disableThinking = row.disableThinking
   if (typeof row.image === 'boolean') result.image = row.image
   if (typeof row.tokens === 'number' && Number.isFinite(row.tokens) && row.tokens >= 0) result.tokens = row.tokens
   if (typeof row.testedAt === 'string') result.testedAt = row.testedAt

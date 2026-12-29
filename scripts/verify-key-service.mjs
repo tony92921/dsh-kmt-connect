@@ -358,12 +358,12 @@ station.fail = false
   const entry = fs.readFileSync('src/index.ts', 'utf8')
   const offline = entry.slice(entry.indexOf('const offline = balance.offlineKeys()'))
   check(
-    offline.indexOf('const offline = balance.offlineKeys()') < offline.indexOf('balance.ticksAsAssignment()'),
-    'offline mount consults the stored key catalog before raw ticks',
+    !offline.includes('balance.ticksAsAssignment()'),
+    'offline mount never falls back to raw ticks',
   )
   check(
-    offline.includes('const fromCatalog = offline.length > 0 ? assignment() : {}'),
-    'offline mount uses the catalog-intersected assignment first',
+    offline.includes('if (offline.length > 0) mount(assignment())'),
+    'offline mount uses the catalog-intersected assignment exclusively',
   )
 }
 

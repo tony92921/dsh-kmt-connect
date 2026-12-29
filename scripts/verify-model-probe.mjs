@@ -58,6 +58,7 @@ const fakeFetch = async (url, init) => {
 }
 const result = await probe.probeModelCapabilities({ model: 'demo-vision', apiKey: 'k', fetchImpl: fakeFetch })
 check(result.efforts.join(',') === 'low,high', `only accepted efforts are stored (${result.efforts})`)
+check(result.disableThinking === true, 'a zero-reasoning none reply marks thinking as disableable')
 check(result.image === true, 'a correct colour answer marks image as supported')
 check(result.tokens === 66, `probe cost sums the usage of every accepted request (${result.tokens})`)
 check(result.error === undefined, 'no error on a clean probe')
@@ -74,6 +75,23 @@ check(imageCalls[0].body.messages[0].content[1].image_url.url.startsWith('data:i
 const wrongFetch = async () => jsonResponse(200, { choices: [{ message: { content: 'red, green, blue' } }] })
 const wrong = await probe.probeModelCapabilities({ model: 'wrong', apiKey: 'k', fetchImpl: wrongFetch })
 check(wrong.image === false, 'wrong colour order is not accepted as image support')
+
+// --- accepts reasoning_effort: "none" but still emits hidden reasoning -----
+const ignoredNoneFetch = async (_url, init) => {
+  const body = JSON.parse(init.body)
+  if (Array.isArray(body.messages?.[0]?.content)) {
+    return jsonResponse(200, { choices: [{ message: { content: 'green, red, blue' } }] })
+  }
+  if (body.reasoning_effort === 'none') {
+    return jsonResponse(200, {
+      choices: [{ message: { content: '1', reasoning_content: 'thinking anyway' } }],
+      usage: { total_tokens: 20, completion_tokens_details: { reasoning_tokens: 8 } },
+    })
+  }
+  return jsonResponse(400, { error: { message: 'unsupported' } })
+}
+const ignoredNone = await probe.probeModelCapabilities({ model: 'none-ignored', apiKey: 'k', fetchImpl: ignoredNoneFetch })
+check(ignoredNone.disableThinking === false, 'accepting the none field without suppressing reasoning tokens does not claim Off works')
 
 // --- a reasoning model that thinks before answering (hy4-flash shape) ------
 // With a tiny max_tokens it emits only hidden reasoning_content and finishes
