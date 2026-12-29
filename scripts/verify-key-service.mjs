@@ -350,6 +350,23 @@ station.fail = false
   fs.rmSync(staleDir, { recursive: true, force: true })
 }
 
+// --- offline fallback never serves models the key no longer allows ----------
+// `model_limits` can shrink server-side while saved ticks still name an old
+// model (e.g. `qwen3.8-flash` or a dated snapshot). The offline mount must
+// intersect ticks with the stored catalog rather than registering raw ticks.
+{
+  const entry = fs.readFileSync('src/index.ts', 'utf8')
+  const offline = entry.slice(entry.indexOf('const offline = balance.offlineKeys()'))
+  check(
+    offline.indexOf('const offline = balance.offlineKeys()') < offline.indexOf('balance.ticksAsAssignment()'),
+    'offline mount consults the stored key catalog before raw ticks',
+  )
+  check(
+    offline.includes('const fromCatalog = offline.length > 0 ? assignment() : {}'),
+    'offline mount uses the catalog-intersected assignment first',
+  )
+}
+
 fs.rmSync(dir, { recursive: true, force: true })
 
 console.log('')

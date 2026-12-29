@@ -309,17 +309,21 @@ async function mountRoutes(ctx: Context, balance: BalanceService): Promise<void>
   if (listed.ok) {
     mount(assignment())
   } else {
-    // Ticks first: they exist even on an account whose last successful listing
+    // Prefer the stored key catalog intersected with the saved ticks: a tick
+    // can name a model the station no longer allows (e.g. `qwen3.8-flash` or a
+    // dated snapshot that left `model_limits`), and mounting raw ticks would
+    // offer a model the key cannot call. `assignment()` applies
+    // `catalogOf()`'s intersection with `model_limits`.
+    const offline = balance.offlineKeys()
+    trace(`offline-fallback keys=${offline.length}`)
+    const fromCatalog = offline.length > 0 ? assignment() : {}
+    // Ticks alone are the last resort for an account whose last good listing
     // predates the catalog snapshot.
-    const fromTicks = balance.ticksAsAssignment()
+    const fromTicks = Object.keys(fromCatalog).length > 0 ? fromCatalog : balance.ticksAsAssignment()
     const tickCount = Object.keys(fromTicks).length
     trace(`offline-ticks refs=${tickCount} ${Object.keys(fromTicks).join(',')}`)
     if (tickCount > 0) {
       mount(fromTicks)
-    } else {
-      const offline = balance.offlineKeys()
-      trace(`offline-fallback keys=${offline.length}`)
-      if (offline.length > 0) mount(assignment())
     }
   }
 
